@@ -42,7 +42,6 @@ import org.kie.dmn.api.core.DMNContext;
 import org.kie.dmn.api.core.DMNModel;
 import org.kie.dmn.api.core.DMNResult;
 import org.kie.dmn.api.core.DMNRuntime;
-import org.kie.dmn.core.compiler.ExecModelCompilerOption;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Level;
@@ -85,9 +84,6 @@ public class DMN16HighVolumeDataValidationBenchmark {
     private DMNRuntime dmnRuntime;
     private DMNModel dmnModel;
 
-    @Param({"true", "false"})
-    private boolean useExecModelCompiler;
-
     /**
      * Rows per batch operation. 250 rows are enough to hit every rule of the 40-rule decision table
      * (Val_84) and keep each operation short; a larger batch does not improve statistical precision.
@@ -111,13 +107,11 @@ public class DMN16HighVolumeDataValidationBenchmark {
 
     @Setup(Level.Trial)
     public void setupResource() throws IOException {
-        System.setProperty(ExecModelCompilerOption.PROPERTY_NAME, Boolean.toString(useExecModelCompiler));
         dmnResource = KieServices.get().getResources()
                 .newClassPathResource("dmn/dmn16_high_volume_validation.dmn")
                 .setResourceType(ResourceType.DMN);
         dmnRuntime = DMNUtil.getDMNRuntimeWithResources(false, dmnResource);
         dmnModel = dmnRuntime.getModel("https://kie.apache.org/dmn/dmn16_high_volume_validation", "DMN16 High Volume Data Validation");
-        System.clearProperty(ExecModelCompilerOption.PROPERTY_NAME);
 
         // Pre-build test rows to simulate high-throughput stream
         prebuiltContexts = new ArrayList<>(batchSize);
@@ -238,7 +232,6 @@ public class DMN16HighVolumeDataValidationBenchmark {
 
     public static void main(String[] args) throws Exception {
         DMN16HighVolumeDataValidationBenchmark benchmark = new DMN16HighVolumeDataValidationBenchmark();
-        benchmark.useExecModelCompiler = false;
         benchmark.batchSize = 10;
         benchmark.extraTopLevelInputs = 100;
         benchmark.setupResource();
