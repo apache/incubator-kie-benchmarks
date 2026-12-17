@@ -1,0 +1,1243 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!--
+  Licensed to the Apache Software Foundation (ASF) under one
+  or more contributor license agreements.  See the NOTICE file
+  distributed with this work for additional information
+  regarding copyright ownership.  The ASF licenses this file
+  to you under the Apache License, Version 2.0 (the
+  "License"); you may not use this file except in compliance
+  with the License.  You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+  -->
+
+<semantic:definitions xmlns:semantic="https://www.omg.org/spec/DMN/20230324/MODEL/"
+                      xmlns:feel="https://www.omg.org/spec/DMN/20230324/FEEL/"
+                      xmlns:dmndi="https://www.omg.org/spec/DMN/20230324/DMNDI/"
+                      xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+                      xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/"
+                      xmlns="https://kie.apache.org/dmn/dmn16_high_volume_validation"
+                      id="_dmn16_high_volume_validation"
+                      namespace="https://kie.apache.org/dmn/dmn16_high_volume_validation"
+                      name="DMN16 High Volume Data Validation"
+                      exporter="KIE Benchmarks"
+                      exporterVersion="1.0">
+
+    <!-- Item Definitions -->
+    <semantic:itemDefinition name="tTransaction" label="tTransaction">
+        <semantic:itemComponent name="id" id="_tx_id"><semantic:typeRef>string</semantic:typeRef></semantic:itemComponent>
+        <semantic:itemComponent name="amount" id="_tx_amount"><semantic:typeRef>number</semantic:typeRef></semantic:itemComponent>
+        <semantic:itemComponent name="status" id="_tx_status"><semantic:typeRef>string</semantic:typeRef></semantic:itemComponent>
+        <semantic:itemComponent name="country" id="_tx_country"><semantic:typeRef>string</semantic:typeRef></semantic:itemComponent>
+        <semantic:itemComponent name="flag" id="_tx_flag"><semantic:typeRef>boolean</semantic:typeRef></semantic:itemComponent>
+    </semantic:itemDefinition>
+
+    <semantic:itemDefinition name="tTransactionList" label="tTransactionList" isCollection="true">
+        <semantic:typeRef>tTransaction</semantic:typeRef>
+    </semantic:itemDefinition>
+
+    <semantic:itemDefinition name="tStringList" label="tStringList" isCollection="true">
+        <semantic:typeRef>string</semantic:typeRef>
+    </semantic:itemDefinition>
+
+    <semantic:itemDefinition name="tNumberList" label="tNumberList" isCollection="true">
+        <semantic:typeRef>number</semantic:typeRef>
+    </semantic:itemDefinition>
+
+    <semantic:itemDefinition name="tRiskGrade" label="tRiskGrade">
+        <semantic:typeRef>string</semantic:typeRef>
+        <semantic:allowedValues><semantic:text>"A", "B", "C"</semantic:text></semantic:allowedValues>
+    </semantic:itemDefinition>
+
+    <semantic:itemDefinition name="tPercentage" label="tPercentage">
+        <semantic:typeRef>number</semantic:typeRef>
+        <semantic:allowedValues><semantic:text>[0..100]</semantic:text></semantic:allowedValues>
+    </semantic:itemDefinition>
+
+    <!-- Business Knowledge Models -->
+    <semantic:businessKnowledgeModel id="_bkm_validate_string" name="ValidateStringAttributes">
+        <semantic:variable name="ValidateStringAttributes" id="_bkm_var_vsa" typeRef="boolean"/>
+        <semantic:encapsulatedLogic id="_bkm_logic_vsa">
+            <semantic:formalParameter name="str" typeRef="string"/>
+            <semantic:formalParameter name="code" typeRef="string"/>
+            <semantic:formalParameter name="email" typeRef="string"/>
+            <semantic:literalExpression id="_bkm_expr_vsa" typeRef="boolean">
+                <semantic:text>
+                    contains(lower case(str), "valid") and
+                    (starts with(code, "A") or ends with(code, "9")) and
+                    matches(email, "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
+                </semantic:text>
+            </semantic:literalExpression>
+        </semantic:encapsulatedLogic>
+    </semantic:businessKnowledgeModel>
+
+    <semantic:businessKnowledgeModel id="_bkm_compute_score" name="ComputeFinancialScore">
+        <semantic:variable name="ComputeFinancialScore" id="_bkm_var_cfs" typeRef="number"/>
+        <semantic:encapsulatedLogic id="_bkm_logic_cfs">
+            <semantic:formalParameter name="scores" typeRef="tNumberList"/>
+            <semantic:formalParameter name="amounts" typeRef="tNumberList"/>
+            <semantic:literalExpression id="_bkm_expr_cfs" typeRef="number">
+                <semantic:text>
+                    if count(scores) = 0 or count(amounts) = 0 then 0
+                    else (mean(scores) * 1.05) + (sum(amounts) / (count(amounts) + 1))
+                </semantic:text>
+            </semantic:literalExpression>
+        </semantic:encapsulatedLogic>
+    </semantic:businessKnowledgeModel>
+
+    <!-- Input Data (Wide Payload) -->
+    <semantic:inputData id="_inp_customer" name="Customer">
+        <semantic:variable name="Customer" id="_inp_var_cust" typeRef="Any"/>
+    </semantic:inputData>
+
+    <semantic:inputData id="_inp_transactions" name="Transactions">
+        <semantic:variable name="Transactions" id="_inp_var_txs" typeRef="tTransactionList"/>
+    </semantic:inputData>
+
+    <semantic:inputData id="_inp_tags" name="Tags">
+        <semantic:variable name="Tags" id="_inp_var_tags" typeRef="tStringList"/>
+    </semantic:inputData>
+
+    <semantic:inputData id="_inp_scores" name="Scores">
+        <semantic:variable name="Scores" id="_inp_var_scores" typeRef="tNumberList"/>
+    </semantic:inputData>
+
+    <semantic:inputData id="_inp_metadata" name="Metadata">
+        <semantic:variable name="Metadata" id="_inp_var_meta" typeRef="Any"/>
+    </semantic:inputData>
+
+    <semantic:inputData id="_inp_account" name="Account">
+        <semantic:variable name="Account" id="_inp_var_acct" typeRef="Any"/>
+    </semantic:inputData>
+
+    <!-- 50 Individual Field Validation Decisions (Simulating 50-100 Field Rule Checks) -->
+
+    <!-- Rules 1-10: String & Pattern Validations -->
+    <semantic:decision id="_val_01" name="Val_01_CustomerIdPresent">
+        <semantic:variable name="Val_01_CustomerIdPresent" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.id != null and string length(Customer.id) &gt;= 5</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_02" name="Val_02_FirstNameFormat">
+        <semantic:variable name="Val_02_FirstNameFormat" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.firstName != null and matches(Customer.firstName, "^[A-Za-z]+$")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_03" name="Val_03_LastNameFormat">
+        <semantic:variable name="Val_03_LastNameFormat" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.lastName != null and string length(Customer.lastName) &gt;= 2</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_04" name="Val_04_EmailFormat">
+        <semantic:variable name="Val_04_EmailFormat" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.email != null and matches(Customer.email, "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_05" name="Val_05_PhoneFormat">
+        <semantic:variable name="Val_05_PhoneFormat" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.phone != null and starts with(Customer.phone, "+1-")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_06" name="Val_06_AccountCodePrefix">
+        <semantic:variable name="Val_06_AccountCodePrefix" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.accountCode != null and (starts with(Customer.accountCode, "A") or starts with(Customer.accountCode, "B"))</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_07" name="Val_07_AccountCodeSuffix">
+        <semantic:variable name="Val_07_AccountCodeSuffix" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.accountCode != null and string length(Customer.accountCode) = 5</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_08" name="Val_08_DescriptionKeyword">
+        <semantic:variable name="Val_08_DescriptionKeyword" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.description != null and contains(lower case(Customer.description), "valid")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_09" name="Val_09_PostalCodeFormat">
+        <semantic:variable name="Val_09_PostalCodeFormat" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.postalCode != null and matches(Customer.postalCode, "^[0-9]{5}$")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_10" name="Val_10_CityNonEmpty">
+        <semantic:variable name="Val_10_CityNonEmpty" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.city != null and string length(Customer.city) &gt; 0</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <!-- Rules 11-20: Allowed Values / Enumeration Validations -->
+    <semantic:decision id="_val_11" name="Val_11_CountryAllowed">
+        <semantic:variable name="Val_11_CountryAllowed" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.country in ["US", "CA", "GB", "DE", "FR"]</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_12" name="Val_12_StateAllowed">
+        <semantic:variable name="Val_12_StateAllowed" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.state in ["NC", "SC", "VA", "NY", "CA", "TX", "FL"]</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_13" name="Val_13_StatusAllowed">
+        <semantic:variable name="Val_13_StatusAllowed" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.status in ["ACTIVE", "PENDING", "VERIFIED"]</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_14" name="Val_14_TierAllowed">
+        <semantic:variable name="Val_14_TierAllowed" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.tier in ["STANDARD", "PREMIUM", "VIP", "ENTERPRISE"]</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_15" name="Val_15_KycLevelRange">
+        <semantic:variable name="Val_15_KycLevelRange" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.kycLevel &gt;= 1 and Customer.kycLevel &lt;= 5</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_16" name="Val_16_YearsActiveRange">
+        <semantic:variable name="Val_16_YearsActiveRange" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.yearsActive &gt;= 0 and Customer.yearsActive &lt;= 50</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_17" name="Val_17_AddressLine1Present">
+        <semantic:variable name="Val_17_AddressLine1Present" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.addressLine1 != null and string length(Customer.addressLine1) &gt; 5</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_18" name="Val_18_MiddleNameOrNull">
+        <semantic:variable name="Val_18_MiddleNameOrNull" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.middleName = null or string length(Customer.middleName) &gt; 0</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_19" name="Val_19_FullCompositeName">
+        <semantic:variable name="Val_19_FullCompositeName" typeRef="string"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>string join([Customer.firstName, Customer.middleName, Customer.lastName], " ")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_20" name="Val_20_FullNameLengthValid">
+        <semantic:variable name="Val_20_FullNameLengthValid" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_19"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>string length(Val_19_FullCompositeName) &gt;= 5 and string length(Val_19_FullCompositeName) &lt;= 100</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <!-- Rules 21-30: Numerical, Range & Score Validations -->
+    <semantic:decision id="_val_21" name="Val_21_ScoresNonEmpty">
+        <semantic:variable name="Val_21_ScoresNonEmpty" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>count(Scores) &gt;= 1</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_22" name="Val_22_ScoresMinBound">
+        <semantic:variable name="Val_22_ScoresMinBound" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>min(Scores) &gt;= 300</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_23" name="Val_23_ScoresMaxBound">
+        <semantic:variable name="Val_23_ScoresMaxBound" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>max(Scores) &lt;= 900</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_24" name="Val_24_ScoresMeanValid">
+        <semantic:variable name="Val_24_ScoresMeanValid" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>mean(Scores) &gt;= 600</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_25" name="Val_25_TagsNonEmpty">
+        <semantic:variable name="Val_25_TagsNonEmpty" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_tags"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>count(Tags) &gt; 0</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_26" name="Val_26_DistinctTagCount">
+        <semantic:variable name="Val_26_DistinctTagCount" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_tags"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>count(distinct values(Tags))</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_27" name="Val_27_HasFinanceTag">
+        <semantic:variable name="Val_27_HasFinanceTag" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_tags"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>list contains(Tags, "FINANCE")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_28" name="Val_28_HasVerifiedTag">
+        <semantic:variable name="Val_28_HasVerifiedTag" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_tags"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>list contains(Tags, "VERIFIED")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_29" name="Val_29_MetadataField1Present">
+        <semantic:variable name="Val_29_MetadataField1Present" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_metadata"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Metadata.metaField1 != null and starts with(Metadata.metaField1, "metadata_value_1")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_30" name="Val_30_MetadataNumericSum">
+        <semantic:variable name="Val_30_MetadataNumericSum" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_metadata"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Metadata.metaNumeric1 &gt; 0 and Metadata.metaNumeric2 &gt; Metadata.metaNumeric1</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <!-- Rules 31-40: Transactions Filtering, Iterators & BKMs -->
+    <semantic:decision id="_val_31" name="Val_31_TransactionsPresent">
+        <semantic:variable name="Val_31_TransactionsPresent" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>count(Transactions) &gt;= 1</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_32" name="Val_32_PostedTransactions">
+        <semantic:variable name="Val_32_PostedTransactions" typeRef="tTransactionList"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Transactions[ item.amount &gt; 0 and item.status = "POSTED" ]</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_33" name="Val_33_PostedTransactionCount">
+        <semantic:variable name="Val_33_PostedTransactionCount" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_32"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>count(Val_32_PostedTransactions)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_34" name="Val_34_TransactionAmounts">
+        <semantic:variable name="Val_34_TransactionAmounts" typeRef="tNumberList"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_32"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>for t in Val_32_PostedTransactions return t.amount</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_35" name="Val_35_TotalTransactionAmount">
+        <semantic:variable name="Val_35_TotalTransactionAmount" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_34"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>sum(Val_34_TransactionAmounts)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_36" name="Val_36_HasSuspiciousAmount">
+        <semantic:variable name="Val_36_HasSuspiciousAmount" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_32"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>some t in Val_32_PostedTransactions satisfies t.amount &gt; 10000</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_37" name="Val_37_HasForeignCountryTx">
+        <semantic:variable name="Val_37_HasForeignCountryTx" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_32"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>some t in Val_32_PostedTransactions satisfies t.country != "US"</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_38" name="Val_38_AllTransactionsCompliant">
+        <semantic:variable name="Val_38_AllTransactionsCompliant" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_32"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>every t in Val_32_PostedTransactions satisfies t.flag = false</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_39" name="Val_39_BkmIdentityValidation">
+        <semantic:variable name="Val_39_BkmIdentityValidation" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_validate_string"/></semantic:knowledgeRequirement>
+        <semantic:literalExpression><semantic:text>ValidateStringAttributes(Customer.description, Customer.accountCode, Customer.email)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_40" name="Val_40_BkmFinancialScore">
+        <semantic:variable name="Val_40_BkmFinancialScore" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_34"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_compute_score"/></semantic:knowledgeRequirement>
+        <semantic:literalExpression><semantic:text>ComputeFinancialScore(Scores, Val_34_TransactionAmounts)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <!-- Rules 41-50: Cross-Field Logic, Risk Indices & Decision Tables -->
+    <semantic:decision id="_val_41" name="Val_41_CalculatedRiskIndex">
+        <semantic:variable name="Val_41_CalculatedRiskIndex" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_36"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_38"/></semantic:informationRequirement>
+        <semantic:literalExpression>
+            <semantic:text>
+                if Val_36_HasSuspiciousAmount then (Val_35_TotalTransactionAmount * 0.15) + 100
+                else if not(Val_38_AllTransactionsCompliant) then (Val_35_TotalTransactionAmount * 0.08) + 50
+                else Val_35_TotalTransactionAmount * 0.02
+            </semantic:text>
+        </semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_42" name="Val_42_MetadataConsistencyCheck">
+        <semantic:variable name="Val_42_MetadataConsistencyCheck" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_metadata"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Metadata.metaField5 != null and Metadata.metaNumeric10 &gt; 1000</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_43" name="Val_43_CustomerAgeGroup">
+        <semantic:variable name="Val_43_CustomerAgeGroup" typeRef="string"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression>
+            <semantic:text>
+                if Customer.yearsActive &gt; 10 then "SENIOR"
+                else if Customer.yearsActive &gt; 3 then "ESTABLISHED"
+                else "NEW"
+            </semantic:text>
+        </semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_44" name="Val_44_SeniorKycRule">
+        <semantic:variable name="Val_44_SeniorKycRule" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_43"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>if Val_43_CustomerAgeGroup = "SENIOR" then Customer.kycLevel &gt;= 2 else true</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_45" name="Val_45_VipMinAmountRule">
+        <semantic:variable name="Val_45_VipMinAmountRule" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>if Customer.tier = "VIP" then Val_35_TotalTransactionAmount &gt;= 5000 else true</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_46" name="Val_46_CustomerTierDecision">
+        <semantic:variable name="Val_46_CustomerTierDecision" typeRef="string"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_41"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_36"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_40"/></semantic:informationRequirement>
+        <semantic:decisionTable id="_dt_tier" hitPolicy="FIRST" outputLabel="Val_46_CustomerTierDecision">
+            <semantic:input id="_dt_in_risk"><semantic:inputExpression typeRef="number"><semantic:text>Val_41_CalculatedRiskIndex</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input id="_dt_in_suspicious"><semantic:inputExpression typeRef="boolean"><semantic:text>Val_36_HasSuspiciousAmount</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input id="_dt_in_score"><semantic:inputExpression typeRef="number"><semantic:text>Val_40_BkmFinancialScore</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:output id="_dt_out_tier"/>
+            <semantic:rule id="_dt_rule_1">
+                <semantic:inputEntry><semantic:text>&gt;= 1000</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry>
+                <semantic:outputEntry><semantic:text>"HIGH_RISK"</semantic:text></semantic:outputEntry>
+            </semantic:rule>
+            <semantic:rule id="_dt_rule_2">
+                <semantic:inputEntry><semantic:text>&lt; 1000</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>true</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry>
+                <semantic:outputEntry><semantic:text>"REVIEW_REQUIRED"</semantic:text></semantic:outputEntry>
+            </semantic:rule>
+            <semantic:rule id="_dt_rule_3">
+                <semantic:inputEntry><semantic:text>&lt; 500</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>false</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>&gt;= 700</semantic:text></semantic:inputEntry>
+                <semantic:outputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:outputEntry>
+            </semantic:rule>
+            <semantic:rule id="_dt_rule_4">
+                <semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry>
+                <semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry>
+                <semantic:outputEntry><semantic:text>"STANDARD"</semantic:text></semantic:outputEntry>
+            </semantic:rule>
+        </semantic:decisionTable>
+    </semantic:decision>
+
+    <semantic:decision id="_val_47" name="Val_47_CombinedBasicPassed">
+        <semantic:variable name="Val_47_CombinedBasicPassed" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_01"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_02"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_03"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_04"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_05"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Val_01_CustomerIdPresent and Val_02_FirstNameFormat and Val_03_LastNameFormat and Val_04_EmailFormat and Val_05_PhoneFormat</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_48" name="Val_48_CombinedCompliancePassed">
+        <semantic:variable name="Val_48_CombinedCompliancePassed" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_11"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_13"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_15"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_38"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_39"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Val_11_CountryAllowed and Val_13_StatusAllowed and Val_15_KycLevelRange and Val_38_AllTransactionsCompliant and Val_39_BkmIdentityValidation</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_49" name="Val_49_OverallValidationStatus">
+        <semantic:variable name="Val_49_OverallValidationStatus" typeRef="string"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_47"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_48"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_46"/></semantic:informationRequirement>
+        <semantic:literalExpression>
+            <semantic:text>
+                if Val_47_CombinedBasicPassed and Val_48_CombinedCompliancePassed and Val_46_CustomerTierDecision != "HIGH_RISK"
+                then "PASSED"
+                else "FAILED"
+            </semantic:text>
+        </semantic:literalExpression>
+    </semantic:decision>
+
+    <!-- Decision 50: Comprehensive Consolidated Report -->
+    <semantic:decision id="_val_50" name="Val_50_FinalConsolidatedReport">
+        <semantic:variable name="Val_50_FinalConsolidatedReport" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_49"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_46"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_41"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_40"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_33"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_26"/></semantic:informationRequirement>
+        <semantic:literalExpression>
+            <semantic:text>
+                {
+                    status: Val_49_OverallValidationStatus,
+                    tier: Val_46_CustomerTierDecision,
+                    riskIndex: Val_41_CalculatedRiskIndex,
+                    financialScore: Val_40_BkmFinancialScore,
+                    totalTransactionAmount: Val_35_TotalTransactionAmount,
+                    postedTransactionsCount: Val_33_PostedTransactionCount,
+                    distinctTags: Val_26_DistinctTagCount
+                }
+            </semantic:text>
+        </semantic:literalExpression>
+    </semantic:decision>
+
+    <!-- ===================================================================== -->
+    <!-- Decisions 51-60: DMN 1.6 Boxed Expressions                            -->
+    <!-- (boxed context / conditional / filter / for / some / every /          -->
+    <!--  invocation of BKMs, including a BKM whose body is a boxed context). -->
+    <!-- These exercise DMNContextImpl.clone(), DMNContextFEELCtxWrapper and   -->
+    <!-- one FEEL evaluation context per nested literal expression.            -->
+    <!-- ===================================================================== -->
+
+    <semantic:decision id="_val_51" name="Val_51_BoxedContextSummary">
+        <semantic:variable name="Val_51_BoxedContextSummary" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:context>
+            <semantic:contextEntry>
+                <semantic:variable name="postedCount" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>count(Transactions[status = "POSTED"])</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="totalAmount" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>sum(Transactions.amount)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="averageAmount" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>if postedCount = 0 then 0 else totalAmount / postedCount</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="isHighValue" typeRef="boolean"/>
+                <semantic:literalExpression><semantic:text>totalAmount &gt; 5000 and Customer.tier = "STANDARD"</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:literalExpression><semantic:text>{ count: postedCount, average: averageAmount, highValue: isHighValue }</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+        </semantic:context>
+    </semantic:decision>
+
+    <semantic:decision id="_val_52" name="Val_52_BoxedConditionalRisk">
+        <semantic:variable name="Val_52_BoxedConditionalRisk" typeRef="string"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_36"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_41"/></semantic:informationRequirement>
+        <semantic:conditional>
+            <semantic:if>
+                <semantic:literalExpression><semantic:text>Val_36_HasSuspiciousAmount</semantic:text></semantic:literalExpression>
+            </semantic:if>
+            <semantic:then>
+                <semantic:literalExpression><semantic:text>"ESCALATE"</semantic:text></semantic:literalExpression>
+            </semantic:then>
+            <semantic:else>
+                <semantic:literalExpression><semantic:text>if Val_41_CalculatedRiskIndex &gt; 500 then "REVIEW" else "OK"</semantic:text></semantic:literalExpression>
+            </semantic:else>
+        </semantic:conditional>
+    </semantic:decision>
+
+    <semantic:decision id="_val_53" name="Val_53_BoxedFilterLargeTransactions">
+        <semantic:variable name="Val_53_BoxedFilterLargeTransactions" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:filter>
+            <semantic:in>
+                <semantic:literalExpression><semantic:text>Transactions</semantic:text></semantic:literalExpression>
+            </semantic:in>
+            <semantic:match>
+                <semantic:literalExpression><semantic:text>item.amount &gt; 1000 and item.status = "POSTED"</semantic:text></semantic:literalExpression>
+            </semantic:match>
+        </semantic:filter>
+    </semantic:decision>
+
+    <semantic:decision id="_val_54" name="Val_54_BoxedForAmountsWithTax">
+        <semantic:variable name="Val_54_BoxedForAmountsWithTax" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:for iteratorVariable="tx">
+            <semantic:in>
+                <semantic:literalExpression><semantic:text>Transactions</semantic:text></semantic:literalExpression>
+            </semantic:in>
+            <semantic:return>
+                <semantic:literalExpression><semantic:text>tx.amount * 1.2</semantic:text></semantic:literalExpression>
+            </semantic:return>
+        </semantic:for>
+    </semantic:decision>
+
+    <semantic:decision id="_val_55" name="Val_55_BoxedEveryTransactionPosted">
+        <semantic:variable name="Val_55_BoxedEveryTransactionPosted" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:every iteratorVariable="t">
+            <semantic:in>
+                <semantic:literalExpression><semantic:text>Transactions</semantic:text></semantic:literalExpression>
+            </semantic:in>
+            <semantic:satisfies>
+                <semantic:literalExpression><semantic:text>t.status = "POSTED" and t.amount &gt; 0</semantic:text></semantic:literalExpression>
+            </semantic:satisfies>
+        </semantic:every>
+    </semantic:decision>
+
+    <semantic:decision id="_val_56" name="Val_56_BoxedSomeForeignTransaction">
+        <semantic:variable name="Val_56_BoxedSomeForeignTransaction" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_transactions"/></semantic:informationRequirement>
+        <semantic:some iteratorVariable="t">
+            <semantic:in>
+                <semantic:literalExpression><semantic:text>Transactions</semantic:text></semantic:literalExpression>
+            </semantic:in>
+            <semantic:satisfies>
+                <semantic:literalExpression><semantic:text>t.country != "US"</semantic:text></semantic:literalExpression>
+            </semantic:satisfies>
+        </semantic:some>
+    </semantic:decision>
+
+    <!-- BKM whose body is a boxed context (every literal inside runs in a BKM invocation context) -->
+    <semantic:businessKnowledgeModel id="_bkm_risk_breakdown" name="ComputeRiskBreakdown">
+        <semantic:variable name="ComputeRiskBreakdown" id="_bkm_var_crb" typeRef="Any"/>
+        <semantic:encapsulatedLogic id="_bkm_logic_crb">
+            <semantic:formalParameter name="amounts" typeRef="tNumberList"/>
+            <semantic:formalParameter name="scores" typeRef="tNumberList"/>
+            <semantic:formalParameter name="threshold" typeRef="number"/>
+            <semantic:context>
+                <semantic:contextEntry>
+                    <semantic:variable name="total" typeRef="number"/>
+                    <semantic:literalExpression><semantic:text>sum(amounts)</semantic:text></semantic:literalExpression>
+                </semantic:contextEntry>
+                <semantic:contextEntry>
+                    <semantic:variable name="largest" typeRef="number"/>
+                    <semantic:literalExpression><semantic:text>max(amounts)</semantic:text></semantic:literalExpression>
+                </semantic:contextEntry>
+                <semantic:contextEntry>
+                    <semantic:variable name="overThreshold" typeRef="number"/>
+                    <semantic:literalExpression><semantic:text>count(amounts[item &gt; threshold])</semantic:text></semantic:literalExpression>
+                </semantic:contextEntry>
+                <semantic:contextEntry>
+                    <semantic:variable name="scoreMean" typeRef="number"/>
+                    <semantic:literalExpression><semantic:text>mean(scores)</semantic:text></semantic:literalExpression>
+                </semantic:contextEntry>
+                <semantic:contextEntry>
+                    <semantic:variable name="grade" typeRef="string"/>
+                    <semantic:literalExpression><semantic:text>if scoreMean &gt;= 700 and overThreshold = 0 then "A" else if scoreMean &gt;= 650 then "B" else "C"</semantic:text></semantic:literalExpression>
+                </semantic:contextEntry>
+                <semantic:contextEntry>
+                    <semantic:literalExpression><semantic:text>{ total: total, largest: largest, overThreshold: overThreshold, grade: grade }</semantic:text></semantic:literalExpression>
+                </semantic:contextEntry>
+            </semantic:context>
+        </semantic:encapsulatedLogic>
+    </semantic:businessKnowledgeModel>
+
+    <semantic:decision id="_val_57" name="Val_57_BoxedInvocationFinancialScore">
+        <semantic:variable name="Val_57_BoxedInvocationFinancialScore" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_34"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_compute_score"/></semantic:knowledgeRequirement>
+        <semantic:invocation>
+            <semantic:literalExpression><semantic:text>ComputeFinancialScore</semantic:text></semantic:literalExpression>
+            <semantic:binding>
+                <semantic:parameter name="scores"/>
+                <semantic:literalExpression><semantic:text>Scores</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+            <semantic:binding>
+                <semantic:parameter name="amounts"/>
+                <semantic:literalExpression><semantic:text>Val_34_TransactionAmounts</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+        </semantic:invocation>
+    </semantic:decision>
+
+    <semantic:decision id="_val_58" name="Val_58_BoxedInvocationRiskBreakdown">
+        <semantic:variable name="Val_58_BoxedInvocationRiskBreakdown" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_34"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_risk_breakdown"/></semantic:knowledgeRequirement>
+        <semantic:invocation>
+            <semantic:literalExpression><semantic:text>ComputeRiskBreakdown</semantic:text></semantic:literalExpression>
+            <semantic:binding>
+                <semantic:parameter name="amounts"/>
+                <semantic:literalExpression><semantic:text>Val_34_TransactionAmounts</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+            <semantic:binding>
+                <semantic:parameter name="scores"/>
+                <semantic:literalExpression><semantic:text>Scores</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+            <semantic:binding>
+                <semantic:parameter name="threshold"/>
+                <semantic:literalExpression><semantic:text>1000</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+        </semantic:invocation>
+    </semantic:decision>
+
+    <semantic:decision id="_val_59" name="Val_59_BoxedInvocationStrictRiskBreakdown">
+        <semantic:variable name="Val_59_BoxedInvocationStrictRiskBreakdown" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_34"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_risk_breakdown"/></semantic:knowledgeRequirement>
+        <semantic:invocation>
+            <semantic:literalExpression><semantic:text>ComputeRiskBreakdown</semantic:text></semantic:literalExpression>
+            <semantic:binding>
+                <semantic:parameter name="amounts"/>
+                <semantic:literalExpression><semantic:text>Val_34_TransactionAmounts</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+            <semantic:binding>
+                <semantic:parameter name="scores"/>
+                <semantic:literalExpression><semantic:text>Scores</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+            <semantic:binding>
+                <semantic:parameter name="threshold"/>
+                <semantic:literalExpression><semantic:text>200</semantic:text></semantic:literalExpression>
+            </semantic:binding>
+        </semantic:invocation>
+    </semantic:decision>
+
+    <semantic:decision id="_val_60" name="Val_60_BoxedNestedContextReport">
+        <semantic:variable name="Val_60_BoxedNestedContextReport" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_58"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_52"/></semantic:informationRequirement>
+        <semantic:context>
+            <semantic:contextEntry>
+                <semantic:variable name="customerLabel" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>upper case(Customer.lastName) + ", " + Customer.firstName</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="decision" typeRef="string"/>
+                <semantic:conditional>
+                    <semantic:if>
+                        <semantic:literalExpression><semantic:text>Val_58_BoxedInvocationRiskBreakdown.grade = "A"</semantic:text></semantic:literalExpression>
+                    </semantic:if>
+                    <semantic:then>
+                        <semantic:literalExpression><semantic:text>"APPROVE"</semantic:text></semantic:literalExpression>
+                    </semantic:then>
+                    <semantic:else>
+                        <semantic:literalExpression><semantic:text>Val_52_BoxedConditionalRisk</semantic:text></semantic:literalExpression>
+                    </semantic:else>
+                </semantic:conditional>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="details" typeRef="Any"/>
+                <semantic:context>
+                    <semantic:contextEntry>
+                        <semantic:variable name="yearsActive" typeRef="number"/>
+                        <semantic:literalExpression><semantic:text>Customer.yearsActive</semantic:text></semantic:literalExpression>
+                    </semantic:contextEntry>
+                    <semantic:contextEntry>
+                        <semantic:variable name="seniority" typeRef="string"/>
+                        <semantic:literalExpression><semantic:text>if yearsActive &gt; 10 then "SENIOR" else "REGULAR"</semantic:text></semantic:literalExpression>
+                    </semantic:contextEntry>
+                    <semantic:contextEntry>
+                        <semantic:literalExpression><semantic:text>{ label: customerLabel, seniority: seniority }</semantic:text></semantic:literalExpression>
+                    </semantic:contextEntry>
+                </semantic:context>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:literalExpression><semantic:text>{ decision: decision, details: details }</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+        </semantic:context>
+    </semantic:decision>
+
+    <semantic:businessKnowledgeModel id="_bkm_adjusted_score" name="AdjustedScore">
+        <semantic:variable name="AdjustedScore" id="_bkm_var_adj" typeRef="number"/>
+        <semantic:encapsulatedLogic id="_bkm_logic_adj">
+            <semantic:formalParameter name="scores" typeRef="tNumberList"/>
+            <semantic:formalParameter name="amounts" typeRef="tNumberList"/>
+            <semantic:formalParameter name="factor" typeRef="number"/>
+            <semantic:literalExpression><semantic:text>ComputeFinancialScore(scores, amounts) * factor</semantic:text></semantic:literalExpression>
+        </semantic:encapsulatedLogic>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_compute_score"/></semantic:knowledgeRequirement>
+    </semantic:businessKnowledgeModel>
+
+    <semantic:decisionService id="_ds_scoring" name="ScoringService">
+        <semantic:variable name="ScoringService" id="_ds_var_scoring" typeRef="number"/>
+        <semantic:outputDecision href="#_val_41"/>
+        <semantic:inputDecision href="#_val_35"/>
+        <semantic:inputDecision href="#_val_36"/>
+        <semantic:inputDecision href="#_val_38"/>
+    </semantic:decisionService>
+
+    <!-- ===================================================================== -->
+    <!-- Decisions 61-87: coverage of further DMN 1.6 features                 -->
+    <!-- date/time/duration, ranges, instance of, list/number/string/context   -->
+    <!-- built-ins, relation, boxed list, boxed function, decision service,    -->
+    <!-- BKM chain, typed (allowedValues) result and four decision tables      -->
+    <!-- (UNIQUE 40 rules, COLLECT/SUM, PRIORITY, RULE ORDER).                 -->
+    <!-- ===================================================================== -->
+
+    <semantic:decision id="_val_61" name="Val_61_AccountAgeYears">
+        <semantic:variable name="Val_61_AccountAgeYears" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>years and months duration(Account.openedOn, date("2025-06-30")).years</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_62" name="Val_62_DaysSinceLogin">
+        <semantic:variable name="Val_62_DaysSinceLogin" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>(date("2025-06-30") - date(Account.lastLogin)).days</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_63" name="Val_63_OpenedOnBusinessDay">
+        <semantic:variable name="Val_63_OpenedOnBusinessDay" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>not(day of week(Account.openedOn) in ["Saturday", "Sunday"])</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_64" name="Val_64_SessionDurationValid">
+        <semantic:variable name="Val_64_SessionDurationValid" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Account.sessionDuration &gt; duration("PT1M") and Account.sessionDuration &lt; duration("PT2H")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_65" name="Val_65_LoginInBusinessHours">
+        <semantic:variable name="Val_65_LoginInBusinessHours" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Account.loginTime in [time("08:00:00")..time("18:00:00")]</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_66" name="Val_66_LoginNotExpired">
+        <semantic:variable name="Val_66_LoginNotExpired" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Account.lastLogin + duration("P30D") &gt; date and time("2025-06-30T00:00:00Z")</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_67" name="Val_67_TenureMonths">
+        <semantic:variable name="Val_67_TenureMonths" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Account.tenure.years * 12 + Account.tenure.months</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_68" name="Val_68_RangeChecks">
+        <semantic:variable name="Val_68_RangeChecks" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>(Customer.kycLevel in [1..5]) and (Customer.yearsActive in (0..30]) and (count(Scores[item in [600..850]]) &gt;= 1)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_69" name="Val_69_RangeFunctions">
+        <semantic:variable name="Val_69_RangeFunctions" typeRef="Any"/>
+        <semantic:literalExpression><semantic:text>{ a: before(5, [10..20]), b: includes([1..10], 5), c: during(5, [1..10]), d: overlaps([1..5], [3..8]), e: meets([1..5], [5..8]), f: coincides(5, 5) }</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_70" name="Val_70_InstanceOfChecks">
+        <semantic:variable name="Val_70_InstanceOfChecks" typeRef="boolean"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_tags"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_account"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Customer.kycLevel instance of number and Customer.email instance of string and Tags instance of list&lt;string&gt; and Account instance of context</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_71" name="Val_71_ListFunctions">
+        <semantic:variable name="Val_71_ListFunctions" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_tags"/></semantic:informationRequirement>
+        <semantic:context>
+            <semantic:contextEntry>
+                <semantic:variable name="sorted" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>sort(Scores, function(a, b) a &gt; b)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="appended" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>append(Tags, "EXTRA")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="flat" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>flatten([Scores, [1, 2], [[3]]])</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="firstRetail" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>index of(Tags, "RETAIL")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="reversed" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>reverse(Scores)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="united" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>union(Tags, ["A", "B"])</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="part" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>sublist(Tags, 2, 3)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="removed" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>remove(Tags, 1)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="inserted" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>insert before(Tags, 1, "NEW")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="joined" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>concatenate(Tags, Tags)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="anyHigh" typeRef="boolean"/>
+                <semantic:literalExpression><semantic:text>any(for s in Scores return s &gt; 700)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="allPositive" typeRef="boolean"/>
+                <semantic:literalExpression><semantic:text>all(for s in Scores return s &gt; 0)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:literalExpression><semantic:text>{ sorted: sorted, size: count(joined), idx: firstRetail, anyHigh: anyHigh, allPositive: allPositive, flat: flat }</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+        </semantic:context>
+    </semantic:decision>
+
+    <semantic:decision id="_val_72" name="Val_72_NumberFunctions">
+        <semantic:variable name="Val_72_NumberFunctions" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_41"/></semantic:informationRequirement>
+        <semantic:context>
+            <semantic:contextEntry>
+                <semantic:variable name="rounded" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>round half up(Val_35_TotalTransactionAmount / 7, 2)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="down" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>round down(Val_41_CalculatedRiskIndex, 1)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="up" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>round up(Val_41_CalculatedRiskIndex, 0)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="fl" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>floor(Val_41_CalculatedRiskIndex)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="ce" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>ceiling(Val_41_CalculatedRiskIndex)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="ab" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>abs(0 - Val_35_TotalTransactionAmount)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="md" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>modulo(Customer.yearsActive, 3)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="dc" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>decimal(Val_35_TotalTransactionAmount / 3, 4)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="sq" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>sqrt(Customer.kycLevel * 16)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="isEven" typeRef="boolean"/>
+                <semantic:literalExpression><semantic:text>even(Customer.yearsActive)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="sd" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>stddev(Scores)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="me" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>median(Scores)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="mo" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>mode(Scores)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="pr" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>product(Scores) / 1000000</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:literalExpression><semantic:text>{ rounded: rounded, floor: fl, ceiling: ce, abs: ab, mod: md, sqrt: sq, even: isEven, stddev: sd, median: me, product: pr }</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+        </semantic:context>
+    </semantic:decision>
+
+    <semantic:decision id="_val_73" name="Val_73_StringFunctions">
+        <semantic:variable name="Val_73_StringFunctions" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:context>
+            <semantic:contextEntry>
+                <semantic:variable name="local" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>substring before(Customer.email, "@")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="domain" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>substring after(Customer.email, "@")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="parts" typeRef="Any"/>
+                <semantic:literalExpression><semantic:text>split(domain, "[.]")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="joined" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>string join(parts, "-")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="digits" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>replace(Customer.phone, "[^0-9]", "")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="digitCount" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>string length(digits)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="idTail" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>substring(Customer.id, 6)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="label" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>upper case(Customer.city) + "/" + lower case(Customer.state)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:literalExpression><semantic:text>{ local: local, joined: joined, digitCount: digitCount, idTail: idTail, label: label }</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+        </semantic:context>
+    </semantic:decision>
+
+    <semantic:decision id="_val_74" name="Val_74_Conversions">
+        <semantic:variable name="Val_74_Conversions" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:context>
+            <semantic:contextEntry>
+                <semantic:variable name="n" typeRef="number"/>
+                <semantic:literalExpression><semantic:text>number("1,000.5", ",", ".")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="txt" typeRef="string"/>
+                <semantic:literalExpression><semantic:text>string(Customer.kycLevel)</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="d" typeRef="date"/>
+                <semantic:literalExpression><semantic:text>date("2025-01-31")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="dt" typeRef="date and time"/>
+                <semantic:literalExpression><semantic:text>date and time("2025-01-31T10:00:00Z")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="du" typeRef="years and months duration"/>
+                <semantic:literalExpression><semantic:text>duration("P1Y2M")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="t" typeRef="time"/>
+                <semantic:literalExpression><semantic:text>time("10:30:00")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:variable name="nextDay" typeRef="date"/>
+                <semantic:literalExpression><semantic:text>d + duration("P1D")</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+            <semantic:contextEntry>
+                <semantic:literalExpression><semantic:text>{ n: n, txt: txt, d: d, dt: dt, du: du, t: t, nextDay: nextDay }</semantic:text></semantic:literalExpression>
+            </semantic:contextEntry>
+        </semantic:context>
+    </semantic:decision>
+
+    <semantic:decision id="_val_75" name="Val_75_ContextFunctions">
+        <semantic:variable name="Val_75_ContextFunctions" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>{ city: get value(Customer, "city"), entries: count(get entries(Customer)), merged: context merge([{a: 1}, {b: 2}]), put: context put({a: 1}, "b", 2), built: context([{key: "k", value: 1}]) }</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_76" name="Val_76_RateRelation">
+        <semantic:variable name="Val_76_RateRelation" typeRef="Any"/>
+        <semantic:relation>
+            <semantic:column name="tier" typeRef="string"/>
+            <semantic:column name="rate" typeRef="number"/>
+            <semantic:column name="cap" typeRef="number"/>
+            <semantic:row><semantic:literalExpression><semantic:text>"STANDARD"</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>0.02</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>500</semantic:text></semantic:literalExpression></semantic:row>
+            <semantic:row><semantic:literalExpression><semantic:text>"PREMIUM"</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>0.04</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>1500</semantic:text></semantic:literalExpression></semantic:row>
+            <semantic:row><semantic:literalExpression><semantic:text>"VIP"</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>0.07</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>5000</semantic:text></semantic:literalExpression></semantic:row>
+            <semantic:row><semantic:literalExpression><semantic:text>"ENTERPRISE"</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>0.1</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>20000</semantic:text></semantic:literalExpression></semantic:row>
+            <semantic:row><semantic:literalExpression><semantic:text>"TRIAL"</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>0.0</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>100</semantic:text></semantic:literalExpression></semantic:row>
+        </semantic:relation>
+    </semantic:decision>
+
+    <semantic:decision id="_val_77" name="Val_77_RelationLookup">
+        <semantic:variable name="Val_77_RelationLookup" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_76"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Val_76_RateRelation[tier = Customer.tier][1].rate * Val_35_TotalTransactionAmount + sum(for r in Val_76_RateRelation return r.cap) / 1000</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_78" name="Val_78_BoxedList">
+        <semantic:variable name="Val_78_BoxedList" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:list><semantic:literalExpression><semantic:text>Customer.tier</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>Customer.country</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>Customer.status</semantic:text></semantic:literalExpression><semantic:literalExpression><semantic:text>Customer.yearsActive</semantic:text></semantic:literalExpression></semantic:list>
+    </semantic:decision>
+
+    <semantic:decision id="_val_79" name="Val_79_BoxedFunction">
+        <semantic:variable name="Val_79_BoxedFunction" typeRef="Any"/>
+        <semantic:functionDefinition>
+            <semantic:formalParameter name="x" typeRef="number"/>
+            <semantic:literalExpression><semantic:text>x * 1.1 + 5</semantic:text></semantic:literalExpression>
+        </semantic:functionDefinition>
+    </semantic:decision>
+
+    <semantic:decision id="_val_80" name="Val_80_InvokeBoxedFunction">
+        <semantic:variable name="Val_80_InvokeBoxedFunction" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_79"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>sum(for s in Scores return Val_79_BoxedFunction(s))</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_81" name="Val_81_DecisionServiceCall">
+        <semantic:variable name="Val_81_DecisionServiceCall" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_36"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_38"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_ds_scoring"/></semantic:knowledgeRequirement>
+        <semantic:literalExpression><semantic:text>ScoringService(Val_35_TotalTransactionAmount, Val_36_HasSuspiciousAmount, Val_38_AllTransactionsCompliant)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_82" name="Val_82_BkmChain">
+        <semantic:variable name="Val_82_BkmChain" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_scores"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_34"/></semantic:informationRequirement>
+        <semantic:knowledgeRequirement><semantic:requiredKnowledge href="#_bkm_adjusted_score"/></semantic:knowledgeRequirement>
+        <semantic:literalExpression><semantic:text>AdjustedScore(Scores, Val_34_TransactionAmounts, 1.1)</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_83" name="Val_83_TypedGrade">
+        <semantic:variable name="Val_83_TypedGrade" typeRef="tRiskGrade"/>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_58"/></semantic:informationRequirement>
+        <semantic:literalExpression><semantic:text>Val_58_BoxedInvocationRiskBreakdown.grade</semantic:text></semantic:literalExpression>
+    </semantic:decision>
+
+    <semantic:decision id="_val_84" name="Val_84_LargeTierTable">
+        <semantic:variable name="Val_84_LargeTierTable" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_41"/></semantic:informationRequirement>
+        <semantic:decisionTable id="_dt_big" hitPolicy="UNIQUE">
+            <semantic:input><semantic:inputExpression typeRef="number"><semantic:text>Customer.yearsActive</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="string"><semantic:text>Customer.tier</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="string"><semantic:text>Customer.country</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="number"><semantic:text>Val_41_CalculatedRiskIndex</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:output name="code" typeRef="string"/>
+            <semantic:output name="discount" typeRef="number"/>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T01"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>0.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T02"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>1.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T03"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>1.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T04"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>2.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T05"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>2.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T06"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>3.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T07"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>3.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1..4]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T08"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>4.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T09"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>4.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T10"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>5.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T11"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>5.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T12"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>6.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T13"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>6.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T14"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>7.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T15"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>7.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[5..8]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T16"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>8.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T17"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>8.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T18"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>9.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T19"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>9.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T20"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>10.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T21"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>10.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T22"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>11.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T23"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>11.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[9..12]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T24"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>12.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T25"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>12.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T26"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>13.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T27"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>13.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T28"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>14.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T29"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>14.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T30"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>15.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T31"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>15.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[13..16]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T32"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>16.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T33"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>16.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T34"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>17.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T35"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>17.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T36"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>18.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T37"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>18.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VIP"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T38"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>19.0</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 0</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T39"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>19.5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[17..20]</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"T40"</semantic:text></semantic:outputEntry><semantic:outputEntry><semantic:text>20.0</semantic:text></semantic:outputEntry></semantic:rule>
+        </semantic:decisionTable>
+    </semantic:decision>
+
+    <semantic:decision id="_val_85" name="Val_85_FeeCollectTable">
+        <semantic:variable name="Val_85_FeeCollectTable" typeRef="number"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_35"/></semantic:informationRequirement>
+        <semantic:decisionTable id="_dt_fee" hitPolicy="COLLECT" aggregation="SUM">
+            <semantic:input><semantic:inputExpression typeRef="number"><semantic:text>Val_35_TotalTransactionAmount</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="number"><semantic:text>Customer.kycLevel</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="string"><semantic:text>Customer.country</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:output typeRef="number"/>
+            <semantic:rule><semantic:inputEntry><semantic:text>&lt; 1000</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>5</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1000..5000)</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>10</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>&gt;= 5000</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>20</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&lt; 3</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>3</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 3</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>1</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>2</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>not("US")</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>7</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>&gt;= 1000</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 3</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>-4</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>&lt; 1000</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 3</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"US"</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>1</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>[1000..5000)</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&lt; 3</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>6</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>&gt;= 5000</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&lt; 3</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>9</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>0.5</semantic:text></semantic:outputEntry></semantic:rule>
+        </semantic:decisionTable>
+    </semantic:decision>
+
+    <semantic:decision id="_val_86" name="Val_86_PriorityDecisionTable">
+        <semantic:variable name="Val_86_PriorityDecisionTable" typeRef="string"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_52"/></semantic:informationRequirement>
+        <semantic:informationRequirement><semantic:requiredDecision href="#_val_36"/></semantic:informationRequirement>
+        <semantic:decisionTable id="_dt_prio" hitPolicy="PRIORITY">
+            <semantic:input><semantic:inputExpression typeRef="string"><semantic:text>Val_52_BoxedConditionalRisk</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="boolean"><semantic:text>Val_36_HasSuspiciousAmount</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="string"><semantic:text>Customer.status</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:output typeRef="string"><semantic:outputValues><semantic:text>"REJECT", "MANUAL", "APPROVE"</semantic:text></semantic:outputValues></semantic:output>
+            <semantic:rule><semantic:inputEntry><semantic:text>"ESCALATE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"REJECT"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>true</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"MANUAL"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>"REVIEW"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"MANUAL"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>"OK"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>false</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"ACTIVE"</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"APPROVE"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"PENDING"</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"MANUAL"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>"OK"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>"VERIFIED"</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"APPROVE"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"MANUAL"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>"OK"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>false</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"APPROVE"</semantic:text></semantic:outputEntry></semantic:rule>
+        </semantic:decisionTable>
+    </semantic:decision>
+
+    <semantic:decision id="_val_87" name="Val_87_RuleOrderTable">
+        <semantic:variable name="Val_87_RuleOrderTable" typeRef="Any"/>
+        <semantic:informationRequirement><semantic:requiredInput href="#_inp_customer"/></semantic:informationRequirement>
+        <semantic:decisionTable id="_dt_ro" hitPolicy="RULE ORDER">
+            <semantic:input><semantic:inputExpression typeRef="string"><semantic:text>Customer.tier</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:input><semantic:inputExpression typeRef="number"><semantic:text>Customer.kycLevel</semantic:text></semantic:inputExpression></semantic:input>
+            <semantic:output typeRef="string"/>
+            <semantic:rule><semantic:inputEntry><semantic:text>"VIP","ENTERPRISE"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"PRIORITY_SUPPORT"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&gt;= 3</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"KYC_OK"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>"STANDARD"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"STD_PLAN"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>"PREMIUM"</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>&lt; 3</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"UPSELL_KYC"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"ALWAYS"</semantic:text></semantic:outputEntry></semantic:rule>
+            <semantic:rule><semantic:inputEntry><semantic:text>not("TRIAL")</semantic:text></semantic:inputEntry><semantic:inputEntry><semantic:text>-</semantic:text></semantic:inputEntry><semantic:outputEntry><semantic:text>"PAID"</semantic:text></semantic:outputEntry></semantic:rule>
+        </semantic:decisionTable>
+    </semantic:decision>
+
+</semantic:definitions>
