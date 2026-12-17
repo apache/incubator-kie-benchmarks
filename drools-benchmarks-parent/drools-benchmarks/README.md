@@ -28,7 +28,11 @@ Running all benchmarks from `org.drools.benchmarks.cep` package and storing resu
   
 Running benchmark `org.drools.benchmarks.operators.EvalBenchmark` and storing results in file `results.csv`:  
   
-`java -jar target/drools-benchmarks.jar -jvmArgs "-Xms4g -Xmx4g" -foe true -rf csv -rff results.csv org.drools.benchmarks.operators.EvalBenchmark`  
+`java -jar target/drools-benchmarks.jar -jvmArgs "-Xms4g -Xmx4g" -foe true -rf csv -rff results.csv org.drools.benchmarks.operators.EvalBenchmark`
+
+Subsystem Guides
+================
+* **DMN & FEEL Engine**: See [DMN Benchmarking Guide](src/main/java/org/drools/benchmarks/dmn/README.md) for detailed instructions on running, profiling, and authoring DMN and FEEL engine benchmarks.
 
 
 Tips
