@@ -106,7 +106,7 @@ The following baseline measurements were gathered using [`DMN16HighVolumeDataVal
 ---
 
 ### 4.3. Workload Profile & Decision Breakdown
-In [`dmn16_high_volume_validation.dmn`](../../../../resources/dmn/dmn16_high_volume_validation.dmn), **`matches()` is only called in 4 places** (3 of the original 50 decisions, plus the `ValidateStringAttributes` BKM that `Val_39_BkmIdentityValidation` calls):
+In [`dmn16_high_volume_validation.dmn`](../../../../../resources/dmn/dmn16_high_volume_validation.dmn), **`matches()` is only called in 4 places** (3 of the original 50 decisions, plus the `ValidateStringAttributes` BKM that `Val_39_BkmIdentityValidation` calls):
 * **Regex Pattern Matching (4 decisions)**:
   * Email validation inside the BKM `ValidateStringAttributes`
   * First name alphabetic validation (`Val_02_FirstNameFormat`)
@@ -158,7 +158,7 @@ The model has 87 decisions, 6 inputs (`Customer`, `Transactions`, `Tags`, `Score
 
 Not covered: imports, `now()` / `today()` (not repeatable), and some rarely used built-ins and range functions (`list replace`, `round half down`, `log`, `exp`, `odd`, `is`, `day of year`, `month of year`, `week of year`, `met by`, `overlaps before`, `overlaps after`, `finishes`, `finished by`, `starts`, `started by`).
 
-Each `@Param` combination takes about 1 ms per row (5 inputs) to 1.5 ms per row (`extraTopLevelInputs=100`). `batchSize` defaults to 250.
+Each `@Param` combination takes about 1 ms per row (6 inputs) to 1.5 ms per row (`extraTopLevelInputs=100`, i.e. 106 inputs). `batchSize` defaults to 250. `useExecModelCompiler` runs both `true` and `false`, so a default run executes every other combination twice; add `-p useExecModelCompiler=false` to run only the interpreted path.
 
 ---
 

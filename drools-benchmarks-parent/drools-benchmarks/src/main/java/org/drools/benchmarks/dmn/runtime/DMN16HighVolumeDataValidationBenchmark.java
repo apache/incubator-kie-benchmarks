@@ -85,7 +85,7 @@ public class DMN16HighVolumeDataValidationBenchmark {
     private DMNRuntime dmnRuntime;
     private DMNModel dmnModel;
 
-    @Param({"false"})
+    @Param({"true", "false"})
     private boolean useExecModelCompiler;
 
     /**
